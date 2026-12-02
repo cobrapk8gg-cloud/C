@@ -1155,7 +1155,18 @@ app.put('/api/admin/novels/:id', verifyAdmin, async (req, res) => {
     // =========================================================
     // المصدر الوحيد للمفاتيح هو واجهة التطبيق؛ تُخزن في Settings وتُدفع
     // لخدمة السكرابر فوراً، ويستطيع السكرابر سحبها بنفسه عبر x-api-secret.
-    const SCRAPER_SERVICE_URL = (process.env.SCRAPER_SERVICE_URL || 'https://scraper-production-63ee.up.railway.app').replace(/\/+$/, '');
+    // 🔗 رابط السكرابر ديناميكي: يُقرأ من إعدادات النظام (يعدّله المشرف من واجهة الموقع)
+    // مع الرجوع للبيئة ثم الافتراضي عند غيابه.
+    const DEFAULT_SCRAPER_SERVICE_URL = (process.env.SCRAPER_SERVICE_URL || 'https://scraper-new-production.up.railway.app').replace(/\/+$/, '');
+    const _resolveScraperServiceUrl = async () => {
+        try {
+            const AppConfig = require('../models/appConfig.model.js');
+            const cfg = await AppConfig.findOne({ key: 'global' }).lean();
+            return ((cfg && cfg.scraperUrl) || DEFAULT_SCRAPER_SERVICE_URL).replace(/\/+$/, '');
+        } catch {
+            return DEFAULT_SCRAPER_SERVICE_URL;
+        }
+    };
     const SCRAPER_API_SECRET = process.env.API_SECRET || 'Zeusndndjddnejdjdjdejekk29393838msmskxcm9239484jdndjdnddjj99292938338zeuslojdnejxxmejj82283849';
 
     const _sanitizeScraperKeys = (input) => {
@@ -1197,6 +1208,7 @@ app.put('/api/admin/novels/:id', verifyAdmin, async (req, res) => {
 
     const _pushKeysToScraper = async (keys) => {
         try {
+            const SCRAPER_SERVICE_URL = await _resolveScraperServiceUrl();
             const r = await axios.post(`${SCRAPER_SERVICE_URL}/scraperapi/keys`,
                 { keys },
                 { headers: { 'Authorization': SCRAPER_API_SECRET, 'Content-Type': 'application/json' }, timeout: 20000 });
@@ -1221,6 +1233,7 @@ app.put('/api/admin/novels/:id', verifyAdmin, async (req, res) => {
 
     const _pushCookiesToScraper = async (cookies) => {
         try {
+            const SCRAPER_SERVICE_URL = await _resolveScraperServiceUrl();
             const r = await axios.post(`${SCRAPER_SERVICE_URL}/tomatomtl/cookies`,
                 { cookies },
                 { headers: { 'Authorization': SCRAPER_API_SECRET, 'Content-Type': 'application/json' }, timeout: 20000 });
@@ -1245,6 +1258,7 @@ app.put('/api/admin/novels/:id', verifyAdmin, async (req, res) => {
 
     const _pushWtrlabCookiesToScraper = async (cookies) => {
         try {
+            const SCRAPER_SERVICE_URL = await _resolveScraperServiceUrl();
             const r = await axios.post(`${SCRAPER_SERVICE_URL}/wtrlab/cookies`,
                 { cookies },
                 { headers: { 'Authorization': SCRAPER_API_SECRET, 'Content-Type': 'application/json' }, timeout: 20000 });
@@ -1337,6 +1351,7 @@ app.put('/api/admin/novels/:id', verifyAdmin, async (req, res) => {
     // 🍪 فحص حي لجلسة TomatoMTL: يمر عبر السكرابر (هو من يمتلك الكوكيز الفعلية)
     app.post('/api/admin/scraper-keys/check-tomatomtl', verifyAdmin, async (req, res) => {
         try {
+            const SCRAPER_SERVICE_URL = await _resolveScraperServiceUrl();
             const r = await axios.post(`${SCRAPER_SERVICE_URL}/tomatomtl/check`, {},
                 { headers: { 'Authorization': SCRAPER_API_SECRET, 'Content-Type': 'application/json' }, timeout: 120000 });
             res.json(r.data || { ok: false, message: 'رد غير متوقع من السكرابر' });
@@ -1349,6 +1364,7 @@ app.put('/api/admin/novels/:id', verifyAdmin, async (req, res) => {
     // 🍪 فحص حي لقراءة WTR-LAB: يمر عبر السكرابر (هو من يمتلك الكوكيز الفعلية)
     app.post('/api/admin/scraper-keys/check-wtrlab', verifyAdmin, async (req, res) => {
         try {
+            const SCRAPER_SERVICE_URL = await _resolveScraperServiceUrl();
             const r = await axios.post(`${SCRAPER_SERVICE_URL}/wtrlab/check`, {},
                 { headers: { 'Authorization': SCRAPER_API_SECRET, 'Content-Type': 'application/json' }, timeout: 120000 });
             res.json(r.data || { ok: false, message: 'رد غير متوقع من السكرابر' });

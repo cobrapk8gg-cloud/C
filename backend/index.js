@@ -135,6 +135,9 @@ require('./routes/authRoutes')(app, verifyToken);
 // تحميل مسارات الإدارة
 require('./routes/adminRoutes')(app, verifyToken, verifyAdmin, upload);
 
+// 🌐 روابط النظام العامة (قراءة عامة + تعديل للمشرف من واجهة الموقع)
+require('./routes/configRoutes')(app, verifyToken, verifyAdmin);
+
 // 🔥 تحميل مسارات المترجم الذكي
 require('./routes/translatorRoutes')(app, verifyToken, verifyAdmin);
 require('./routes/accountProviderRoutes')(app, verifyToken, verifyAdmin, upload);

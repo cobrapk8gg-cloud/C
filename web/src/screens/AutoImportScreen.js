@@ -26,8 +26,8 @@ import { Image } from 'expo-image';
 import { useFocusEffect } from '@react-navigation/native';
 
 // ⚠️ Update to the correct Python scraper URL
-const SCRAPER_URL = 'https://scraper-production-63ee.up.railway.app/scrape';
-const SCHEDULER_URL = 'https://scraper-production-63ee.up.railway.app/scheduler';
+const SCRAPER_URL = 'https://scraper-new-production.up.railway.app/scrape';
+const SCHEDULER_URL = 'https://scraper-new-production.up.railway.app/scheduler';
 const API_SECRET = 'Zeusndndjddnejdjdjdejekk29393838msmskxcm9239484jdndjdnddjj99292938338zeuslojdnejxxmejj82283849'; 
 
 // Glass Container

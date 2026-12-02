@@ -181,7 +181,7 @@ module.exports = function(app, verifyToken) {
     const oauth2Client = new OAuth2Client(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
-        "https://c-production-6948.up.railway.app/auth/google/callback" 
+        "https://c-floww-production.up.railway.app/auth/google/callback"
     );
 
     app.get('/auth/google', (req, res) => {
@@ -248,7 +248,7 @@ module.exports = function(app, verifyToken) {
                 const separator = state.includes('?') ? '&' : '?';
                 res.redirect(`${state}${separator}token=${token}`);
             } else {
-                res.redirect(`https://c-production-6948.up.railway.app/?token=${token}`);
+                res.redirect(`https://moonnovel.vercel.app/?token=${token}`);
             }
         } catch (error) {
             console.error('Auth error:', error);
@@ -256,7 +256,7 @@ module.exports = function(app, verifyToken) {
                 const separator = state.includes('?') ? '&' : '?';
                 return res.redirect(`${state}${separator}auth_error=true`);
             }
-            res.redirect('https://c-production-6948.up.railway.app/?auth_error=true');
+            res.redirect('https://moonnovel.vercel.app/?auth_error=true');
         }
     });
 

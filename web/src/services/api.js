@@ -2,7 +2,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://c-production-6948.up.railway.app'; 
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://c-floww-production.up.railway.app'; 
 
 const api = axios.create({
   baseURL: API_URL,
