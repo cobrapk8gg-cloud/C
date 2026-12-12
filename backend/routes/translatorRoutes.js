@@ -741,6 +741,11 @@ async function processTranslationJob(jobId) {
             ? settings.translationProviders.slice()
             : [];
 
+        // 🎛️ استوديو الترجمة مزوّد خارجي (واجهة فقط): لا يُنفّذ داخل هذا العامل.
+        // يعمل عبر لوحة الاستوديو ويكتب النتيجة في نفس مستند الفصل.
+        const studioProvider = providers.find((p) => String(p?.providerId) === 'translation_studio');
+        providers = providers.filter((p) => String(p?.providerId) !== 'translation_studio');
+
         // Fallback: if no new providers, build one from legacy settings
         if (providers.length === 0) {
             const legacyKeys = (job.apiKeys && job.apiKeys.length > 0) ? job.apiKeys : (settings?.translatorApiKeys || []);
@@ -760,7 +765,12 @@ async function processTranslationJob(jobId) {
 
         if (providers.length === 0) {
             job.status = 'failed';
-            job.logs.push({ message: 'لا توجد مزوّدات ترجمة مفعلة مع مفاتيح API.', type: 'error' });
+            job.logs.push({
+                message: studioProvider
+                    ? 'مزوّد «استوديو الترجمة» يعمل من لوحة الاستوديو: افتح «اختيار الرواية» واضغط «ترجمة عبر استوديو الترجمة».'
+                    : 'لا توجد مزوّدات ترجمة مفعلة مع مفاتيح API.',
+                type: 'error',
+            });
             await job.save();
             return;
         }

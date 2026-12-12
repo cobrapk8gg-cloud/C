@@ -154,6 +154,9 @@ require('./routes/pureTranslatorRoutes')(app, verifyToken, verifyAdmin);
 // 🔥 تحميل مسارات مولد العناوين
 require('./routes/titleGenRoutes')(app, verifyToken, verifyAdmin);
 
+// 🎛️ مسارات استوديو الترجمة الخارجي (توكن دائم مستقل + قراءة المصدر + كتابة الترجمة)
+require('./routes/studioRoutes')(app);
+
 // تحميل المسارات العامة
 require('./routes/publicRoutes')(app, verifyToken, upload);
 

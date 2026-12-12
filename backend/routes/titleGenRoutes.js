@@ -57,6 +57,8 @@ async function processTitleGenJob(jobId) {
         }
         
         const providerAttempts = (settings.translationProviders || []).slice()
+            // 🎛️ استوديو الترجمة مزوّد خارجي (واجهة فقط) — لا ينفّذ داخل هذا المسار.
+            .filter((p) => String(p?.providerId) !== 'translation_studio')
             .sort((a, b) => (a.priority || 0) - (b.priority || 0))
             .flatMap(provider => getProviderAuthKeys(provider).map(key => ({ provider, key })));
         if (providerAttempts.length) keys = providerAttempts.map(p => p.key);

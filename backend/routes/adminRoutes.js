@@ -181,6 +181,9 @@ async function translateNovelMetadata(novelId, originalData, jobId = null) {
             ? settings.translationProviders.slice()
             : [];
 
+        // 🎛️ استوديو الترجمة مزوّد خارجي (واجهة فقط) — لا ينفّذ داخل هذا المسار.
+        providers = providers.filter((p) => String(p?.providerId) !== 'translation_studio');
+
         if (providers.length === 0) {
             const legacyKeys = settings.translatorApiKeys || [];
             if (legacyKeys.length > 0) {
