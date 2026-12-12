@@ -1805,12 +1805,26 @@ module.exports = function(app, verifyToken, verifyAdmin) {
     app.get('/api/translator/settings', verifyToken, verifyAdmin, async (req, res) => {
         try {
             let settings = await getGlobalSettings();
+            // 🎛️ استوديو الترجمة مزوّد افتراضي دائم الظهور (واجهة خارجية فقط).
+            // لا ينفّذ في أي مسار ترجمة داخلي — يفتح لوحة الاستوديو ويكتب النتيجة في نفس مستند الفصل.
+            const providers = (settings.translationProviders || []).slice();
+            if (!providers.some(p => String(p?.providerId) === 'translation_studio')) {
+                providers.unshift({
+                    providerId: 'translation_studio',
+                    name: 'استوديو الترجمة',
+                    baseUrl: process.env.STUDIO_PUBLIC_URL || 'https://cue-0609f7968656.tail847760.ts.net:10000/studio/',
+                    models: [{ modelId: 'studio', modelName: 'Translation Studio' }],
+                    apiKeys: [],
+                    selectedModel: 'studio',
+                    priority: 999,
+                });
+            }
             res.json({
                 customPrompt: settings.customPrompt || '',
                 translatorExtractPrompt: settings.translatorExtractPrompt || DEFAULT_EXTRACT_PROMPT,
                 translatorModel: settings.translatorModel || 'gemini-2.5-flash',
                 translatorApiKeys: settings.translatorApiKeys || [],
-                translationProviders: settings.translationProviders || [] // 🔥 NEW
+                translationProviders: providers // 🔥 NEW
             });
         } catch (e) {
             res.status(500).json({ error: e.message });
