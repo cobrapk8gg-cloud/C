@@ -220,6 +220,70 @@ OUTPUT JSON STRUCTURE:
 
 RETURN ONLY JSON:`;
 
+/* ── Translation Studio hand-off ────────────────────────────────────────────
+ * When the admin's only usable provider is «استوديو الترجمة», the site starts a
+ * normal TranslationJob and asks the studio (visible ChatGPT browser) to do the
+ * same work.  The studio reads source chapters and writes results through the
+ * existing /api/studio/* endpoints, then reports progress back to this job.
+ */
+const STUDIO_HANDOFF_SECRET =
+    process.env.STUDIO_HANDOFF_SECRET ||
+    process.env.STUDIO_SECRET ||
+    process.env.SCRAPER_SECRET ||
+    'Zeusndndjddnejdjdjdejekk29393838msmskxcm9239484jdndjdnddjj99292938338zeuslojdnejxxmejj82283849';
+
+function studioBaseUrl(provider) {
+    return String(
+        provider?.baseUrl ||
+        process.env.STUDIO_PUBLIC_URL ||
+        'https://cue-0609f7968656.tail847760.ts.net:10000/studio/'
+    ).replace(/\/+$/, '');
+}
+
+async function handoffToStudio(job, novel, targetChapters, settings, provider) {
+    try {
+        await pushLog(job._id, '🎛️ تسليم المهمة إلى استوديو الترجمة (ChatGPT المرئي)…', 'info');
+        const res = await axios.post(
+            `${studioBaseUrl(provider)}/api/site/handoff`,
+            {
+                site_job_id: String(job._id),
+                novel_id: String(novel._id),
+                title: `${novel.title} — ${targetChapters.length} فصلاً`,
+                numbers: targetChapters,
+                mode: 'full',
+                auto_push: true,
+                skip_translated: true,
+                translation_prompt: settings?.customPrompt || '',
+                extraction_prompt: settings?.translatorExtractPrompt || '',
+            },
+            {
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-studio-secret': STUDIO_HANDOFF_SECRET,
+                },
+                timeout: 900000,
+            }
+        );
+        await pushLog(
+            job._id,
+            `✅ بدأ استوديو الترجمة المهمة (${res.data?.chapters ?? targetChapters.length} فصلاً).`,
+            'success'
+        );
+    } catch (err) {
+        const msg = err?.response?.data?.message || err?.message || 'تعذر الاتصال بالاستوديو';
+        const fresh = await TranslationJob.findById(job._id);
+        if (fresh) {
+            fresh.status = 'failed';
+            fresh.logs.push({
+                message: `فشل تسليم المهمة إلى استوديو الترجمة: ${msg}`,
+                type: 'error',
+                timestamp: new Date(),
+            });
+            await fresh.save();
+        }
+    }
+}
+
 // 🔥 Check if a model is a translation-only model (cannot do JSON extraction)
 function isTranslationOnlyModel(modelId) {
     if (!modelId) return false;
@@ -1604,8 +1668,20 @@ module.exports = function(app, verifyToken, verifyAdmin) {
                 existingJob.status = 'active';
                 existingJob.logs.push({ message: '▶️ تم استئناف المهمة', type: 'info' });
                 await existingJob.save();
-                
-                processTranslationJob(existingJob._id);
+
+                // A job that originally ran through the studio must resume there.
+                const resumeSettings = await getGlobalSettings();
+                const resumeProviders = resumeSettings?.translationProviders || [];
+                const resumeStudio = resumeProviders.find(p => String(p?.providerId) === 'translation_studio');
+                const resumeUsableOther = resumeProviders
+                    .filter(p => String(p?.providerId) !== 'translation_studio')
+                    .some(p => (p.apiKeys && p.apiKeys.length > 0) || isDeepSeekProvider(p) || isQwenProvider(p) || (isGeminiWebProvider(p) && p.allowGuestFallback));
+                const resumeNovel = await Novel.findById(existingJob.novelId);
+                if (resumeStudio && !resumeUsableOther && (resumeSettings?.translatorApiKeys || []).length === 0 && resumeNovel) {
+                    handoffToStudio(existingJob, resumeNovel, existingJob.targetChapters || [], resumeSettings, resumeStudio);
+                } else {
+                    processTranslationJob(existingJob._id);
+                }
                 return res.json({ message: "Job resumed", jobId: existingJob._id });
             }
 
@@ -1616,11 +1692,13 @@ module.exports = function(app, verifyToken, verifyAdmin) {
             
             // 🔥 CHECK providers instead of legacy keys
             const providers = userSettings?.translationProviders || [];
+            const studioProvider = providers.find(p => String(p?.providerId) === 'translation_studio');
+            const otherProviders = providers.filter(p => String(p?.providerId) !== 'translation_studio');
             // 🔥 مزوّد Gemini Web يُقبل حتى بلا مفاتيح (وضع الضيف بدون كوكيز)
-            const anyKeys = providers.some(p => (p.apiKeys && p.apiKeys.length > 0) || isDeepSeekProvider(p) || isQwenProvider(p) || (isGeminiWebProvider(p) && p.allowGuestFallback));
+            const usableOther = otherProviders.some(p => (p.apiKeys && p.apiKeys.length > 0) || isDeepSeekProvider(p) || isQwenProvider(p) || (isGeminiWebProvider(p) && p.allowGuestFallback));
             const legacyKeys = userSettings?.translatorApiKeys || [];
             
-            if (!anyKeys && legacyKeys.length === 0) {
+            if (!usableOther && legacyKeys.length === 0 && !studioProvider) {
                 return res.status(400).json({ message: "No API keys found. Please add keys in Settings first." });
             }
 
@@ -1669,7 +1747,13 @@ module.exports = function(app, verifyToken, verifyAdmin) {
 
             await job.save();
 
-            processTranslationJob(job._id);
+            if (studioProvider && !usableOther && legacyKeys.length === 0) {
+                // Same job document, but the work itself runs in the studio's
+                // visible ChatGPT browser with the site's prompts and glossary.
+                handoffToStudio(job, novel, targetChapters, userSettings, studioProvider);
+            } else {
+                processTranslationJob(job._id);
+            }
 
             res.json({ message: "Job started", jobId: job._id });
         } catch (e) {
